@@ -6,8 +6,8 @@
 <title>Running shoes</title>
 <!--
 Prototype: opened tabs strip, with real browser tabs. No build, no server.
-The floating note comes from instructions.js and ../_shared/instructions-panel.js;
-the prototype itself is this one file and works without them.
+The basic look comes from ../_shared/wireframe.css; the floating note from
+instructions.js and ../_shared/instructions-panel.js. The rest is in this file.
 
 This file is both pages: the listing, and with #product=<slug> a product page.
 - Clicking a product opens it in a real tab named after the product, so clicking
@@ -26,18 +26,8 @@ Known limits:
   page switch to them: their pill opens another tab.
 - A crashed or unloaded (sleeping) tab drops off after about 3 minutes.
 -->
+<link rel="stylesheet" href="../_shared/wireframe.css">
 <style>
-/* Colour rule: blue = you can click it, dark = selected. Same values as the
-   templates' --goodui-wf-* settings (_template-config-sections.php in the ProcessWire repo). */
-:root { --block: #f4f4f4; --active: #111; --muted: #666; --action: #3d5fbe; --action-dark: #2a4699; --action-line: #b0bce8; --action-wash: #f4f6fd; }
-* { box-sizing: border-box; }
-[hidden] { display: none !important; }
-body { margin: 0; padding: 32px 24px; background: #fff; color: #222; font: 16px/1.4 "Segoe UI", system-ui, -apple-system, sans-serif; }
-main { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
-h1 { margin: 0; font-size: 32px; font-weight: 700; line-height: 1.2; color: #333; }
-a { color: inherit; }
-:focus-visible { outline: 2px solid #2f6fdc; outline-offset: 2px; }
-
 .strip { display: flex; align-items: flex-start; gap: 10px; min-height: 58px; padding: 12px 16px; border-radius: 12px; background: var(--block); }
 /* First click: the listing's strip opens up and pushes the page down (-20px =
    main's gap). Only then; a page that loads with the strip just shows it. */
@@ -62,21 +52,11 @@ a { color: inherit; }
 .pill.is-open::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #1f9d55; }
 
 .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
-.search { flex: 0 1 320px; min-width: 0; padding: 12px 16px; border: 0; border-radius: 12px; background: var(--block); color: inherit; font: inherit; }
 .none { margin: 0; color: var(--muted); }
 
-.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 18px; }
-.tile { display: flex; flex-direction: column; text-decoration: none; }
-.tile__img { aspect-ratio: 16 / 9; margin-bottom: 8px; border-radius: 12px; background: var(--block); transition: background-color .15s; }
-.tile:hover .tile__img { background: #e8e8e8; }
-.tile__name { color: var(--action); font-weight: 700; }
-.price { color: var(--muted); }
-
 .detail { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
-.detail__img { aspect-ratio: 4 / 3; border-radius: 12px; background: var(--block); }
+.detail__img { aspect-ratio: 4 / 3; }
 .detail__info { display: flex; flex-direction: column; gap: 8px; }
-.btn { margin-top: 8px; padding: 18px; border: 0; border-radius: 12px; background: var(--action); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
-.btn:hover { background: var(--action-dark); }
 /* Filler text on the product page: grey lines in three columns. */
 .filler { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 24px; margin-top: 20px; }
 .filler__par { display: flex; flex-direction: column; gap: 10px; }
@@ -86,7 +66,6 @@ a { color: inherit; }
 .clear { padding: 0; border: 0; background: none; color: var(--action); font-family: inherit; text-decoration: underline; cursor: pointer; }
 
 @media (max-width: 640px) {
-    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .detail, .filler { grid-template-columns: 1fr; }
     .strip { flex-direction: column; align-items: flex-start; }
 }
@@ -104,7 +83,7 @@ a { color: inherit; }
 <main id="product" hidden>
     <div class="strip"><a class="strip__back" href="#" data-open="" aria-label="Back to running shoes"><svg class="strip__arrow" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M10.5 6H2M5.5 2.5 2 6l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter"/></svg><span class="strip__back-text">Running shoes</span></a><span class="strip__label">Opened tabs</span><div class="strip__pills" data-pills="open"></div></div>
     <div class="detail">
-        <div class="detail__img"></div>
+        <div class="block detail__img"></div>
         <div class="detail__info">
             <h1 id="name"></h1>
             <span class="price" id="price"></span>
@@ -248,7 +227,7 @@ a { color: inherit; }
 
     PRODUCTS.forEach(function (p) {
         var tile = link(p.slug, 'tile');
-        [['tile__img', ''], ['tile__name', p.name], ['price', p.price]].forEach(function (part) {
+        [['block tile__img', ''], ['tile__name', p.name], ['price', p.price]].forEach(function (part) {
             var span = document.createElement('span');
             span.className = part[0];
             span.textContent = part[1];

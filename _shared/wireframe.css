@@ -1,0 +1,34 @@
+/*
+Basic look shared by the prototypes and the home page. In a page's <head>,
+before its own <style>, so the page can override it:
+    <link rel="stylesheet" href="../_shared/wireframe.css">
+
+Only common parts belong here; the idea being tested stays in its prototype.
+Changing something here changes every prototype, so check them all.
+
+Colour rule: blue = you can click it, dark = selected. Same values as the
+templates' --goodui-wf-* settings (_template-config-sections.php in the ProcessWire repo).
+*/
+:root { --block: #f4f4f4; --active: #111; --muted: #666; --action: #3d5fbe; --action-dark: #2a4699; --action-line: #b0bce8; --action-wash: #f4f6fd; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; padding: 32px 24px; background: #fff; color: #222; font: 16px/1.4 "Segoe UI", system-ui, -apple-system, sans-serif; }
+main { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+h1 { margin: 0; font-size: 32px; font-weight: 700; line-height: 1.2; color: #333; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid #2f6fdc; outline-offset: 2px; }
+
+/* Grey block standing in for an image. */
+.block { border-radius: 12px; background: var(--block); }
+.search { flex: 0 1 320px; min-width: 0; padding: 12px 16px; border: 0; border-radius: 12px; background: var(--block); color: inherit; font: inherit; }
+.btn { margin-top: 8px; padding: 18px; border: 0; border-radius: 12px; background: var(--action); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.btn:hover { background: var(--action-dark); }
+
+/* Product grid: .grid > a.tile > .block.tile__img + .tile__name + .price */
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 18px; }
+.tile { display: flex; flex-direction: column; text-decoration: none; }
+.tile__img { aspect-ratio: 16 / 9; margin-bottom: 8px; transition: background-color .15s; }
+.tile:hover .tile__img { background: #e8e8e8; }
+.tile__name { color: var(--action); font-weight: 700; }
+.price { color: var(--muted); }
+@media (max-width: 640px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

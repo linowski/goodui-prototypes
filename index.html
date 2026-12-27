@@ -5,26 +5,32 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GoodUI prototypes</title>
 <!-- Home page: add one <li> per prototype. -->
+<link rel="stylesheet" href="_shared/wireframe.css">
 <style>
-body { margin: 0; padding: 48px 24px; background: #fff; color: #222; font: 16px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif; }
-main { max-width: 640px; margin: 0 auto; }
-h1 { margin: 0 0 24px; font-size: 32px; line-height: 1.2; color: #333; }
-ul { margin: 0; padding: 0; list-style: none; }
+body { padding: 48px 24px; line-height: 1.5; }
+main { display: block; max-width: 640px; }
+ul { margin: 32px 0 0; padding: 0; list-style: none; }
 li + li { margin-top: 20px; }
-a { color: #3d5fbe; font-weight: 700; text-underline-offset: 3px; }
-a:hover { color: #2a4699; }
-p { margin: 2px 0 0; color: #666; }
+a { color: var(--action); font-weight: 700; text-underline-offset: 3px; }
+a:hover { color: var(--action-dark); }
+main p.code { margin-top: 32px; }
+p { margin: 2px 0 0; color: var(--muted); }
 </style>
 </head>
 <body>
 <main>
     <h1>GoodUI prototypes</h1>
+    <p>Interactive UI ideas to try out, from <a href="https://goodui.org/">GoodUI</a>.</p>
     <ul>
         <li>
             <a href="001-embedded-tab-navigation/index.html">001 Embedded tab navigation</a>
             <p>Products open in real browser tabs, and a strip on the page lets you jump between them.</p>
+            <!-- Not live yet. Once it is, uncomment this and abTest in 001's instructions.js.
+            <p><a href="https://goodui.org/ab-test-this/open-in-a-new-tab/">A/B test this</a></p>
+            -->
         </li>
     </ul>
+    <p class="code"><a href="https://github.com/linowski/goodui-prototypes">Code on GitHub</a></p>
 </main>
 </body>
 </html>

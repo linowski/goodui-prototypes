@@ -1,5 +1,8 @@
 // Shown by ../_shared/instructions-panel.js
 window.PROTOTYPE_INSTRUCTIONS = {
+    author: { name: 'Jakub Linowski' },
+    // Not live yet. Once it is, uncomment this and the matching link in ../index.html.
+    // abTest: 'https://goodui.org/ab-test-this/open-in-a-new-tab/',
     steps: [
         {
             text: 'Click any thumbnail. The product opens in its own browser tab.',
@@ -7,8 +10,7 @@ window.PROTOTYPE_INSTRUCTIONS = {
         },
         {
             text: 'Go back to the listing and click another one or two.',
-            // Thumbnails count here too once one has been clicked (the strip is showing).
-            target: '#product .strip__back, #clicked-strip:not([hidden]) ~ .grid .tile'
+            target: '#product .strip__back'
         },
         {
             text: 'On a product page, click something in the "Opened tabs" strip to jump to that tab.',
