@@ -11,24 +11,27 @@ To use it in a prototype:
                'A step without a target can be plain text.'
            ],
            author: { name: 'Jane Doe', url: 'https://...' },  // optional, url too
-           basedOn: { name: '001 Embedded tab navigation', url: '../001-embedded-tab-navigation/index.html' },  // optional
+           basedOn: { name: '001 Opened tabs strip', url: '../001-opened-tabs-strip/index.html' },  // optional
            abTest: 'https://goodui.org/ab-test-this/...'  // optional
        };
    target (optional) is a CSS selector: the step's number turns green while the
    mouse is over a matching element. It can depend on the page's state, so that
    only the step that applies right now turns green. Near a target, the closest
-   step's number gets a light green tint that grows as the mouse approaches.
+   step's number gets a green ring that grows as the mouse approaches.
+   Clicking the target checks the step off. If something else completes it, add
+   done: another selector to click. One click checks off one step, the first
+   unfinished one it fits, so two steps can use the same selector in turn.
    basedOn is what it builds on: another prototype, or a site or article that
    inspired it. For more than one, use a list: [{ ... }, { ... }].
-   abTest (optional) is the prototype's page on GoodUI: the note's last line
-   links there instead of to the GoodUI home page.
+   abTest (optional) is the prototype's page on GoodUI: the note adds an
+   "A/B test this" link to it.
 2. Before </body> in its index.html:
        <script src="instructions.js"></script>
        <script src="../_shared/instructions-panel.js"></script>
 
 - Plain scripts rather than JSON, so it also works when opened from disk.
 - Lives in a shadow root: its styles and the prototype's don't affect each other.
-- Hidden or shown is remembered per prototype, and shared between its open tabs.
+- Hidden or shown, and the steps checked off, are remembered per prototype, and shared between its open tabs.
 - Hidden means nothing on screen, except on touch devices, which have no I key:
   a small "?" button stays there.
 */
@@ -41,9 +44,17 @@ To use it in a prototype:
     var HOME = new URL('../index.html', document.currentScript.src).href;
     var FOLDER = location.pathname.split('/').slice(-2)[0]; // this prototype's folder
 
-    var KEY = 'proto-instructions-hidden:' + location.pathname.replace(/[^/]*$/, '');
+    var PATH = location.pathname.replace(/[^/]*$/, '');
+    var KEY = 'proto-instructions-hidden:' + PATH;
+    var DONE_KEY = 'proto-instructions-done:' + PATH;
     var hidden = false;
-    function load() { try { hidden = localStorage.getItem(KEY) === '1'; } catch (e) {} }
+    var done = []; // texts of the steps checked off, so that a rewritten step starts unchecked
+    function load() {
+        try {
+            hidden = localStorage.getItem(KEY) === '1';
+            done = JSON.parse(localStorage.getItem(DONE_KEY)) || [];
+        } catch (e) {}
+    }
 
     var host = document.createElement('div');
     var root = host.attachShadow({ mode: 'open' });
@@ -58,65 +69,59 @@ To use it in a prototype:
         '.head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }' +
         'h2 { margin: 0; font-size: 14px; font-weight: 700; }' +
         'button { border: 0; color: inherit; font: inherit; cursor: pointer; }' +
-        '.hide { width: 28px; height: 28px; margin: -4px -8px -4px 0; border-radius: 6px; background: none; font-size: 20px; line-height: 1; }' +
+        '.reset { margin-left: auto; padding: 2px 4px; background: none; font-size: 12px; text-decoration: underline; text-underline-offset: 2px; }' +
+        '.hide { display: flex; align-items: center; gap: 6px; height: 28px; margin: -4px -8px -4px 0; padding: 0 8px; border-radius: 6px; background: none; font-size: 20px; line-height: 1; }' +
         '.hide:hover { background: rgba(0, 0, 0, .08); }' +
         'button:focus-visible { outline: 2px solid #2d2814; outline-offset: 2px; }' +
         'ol { margin: 10px 0 12px; padding: 0; list-style: none; counter-reset: step; }' +
         'li { position: relative; padding-left: 32px; counter-increment: step; }' +
         'li + li { margin-top: 10px; }' +
-        'li::before { content: counter(step); position: absolute; left: 0; top: -1px; width: 22px; height: 22px; border-radius: 50%; background: color-mix(in srgb, #1f7a45 var(--near, 0%), #fffbe6); transition: background-color .12s, box-shadow .12s; box-shadow: inset 0 0 0 1px #b9aa62; font-size: 12px; font-weight: 700; line-height: 22px; text-align: center; }' +
-        'li.is-target::before { background: #1f7a45; box-shadow: 0 0 0 3px rgba(31, 122, 69, .25); color: #fff; }' +
-        'p { margin: 0; color: #665c30; font-size: 12px; }' +
-        '.from { margin-top: 6px; font-size: 12px; }' +
+        'li::before { content: counter(step); position: absolute; left: 0; top: -1px; width: 22px; height: 22px; border-radius: 50%; background: #fffbe6; transition: background-color .12s, box-shadow .12s; box-shadow: inset 0 0 0 1px #b9aa62, 0 0 0 var(--near, 0px) rgba(31, 122, 69, .35); font-size: 12px; font-weight: 700; line-height: 22px; text-align: center; }' +
+        'li.is-done::before { content: ""; content: "" / "Done:"; background: #1f7a45; box-shadow: inset 0 0 0 1px #1f7a45, 0 0 0 var(--near, 0px) rgba(31, 122, 69, .35); }' +
+        // The checkmark: two straight lines (the font's own is curvy).
+        'li.is-done::after { content: ""; position: absolute; left: 8px; top: 2.5px; width: 4px; height: 9px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }' +
+        'li.is-target::before { background: #1f7a45; box-shadow: inset 0 0 0 1px #1f7a45, 0 0 0 5px rgba(31, 122, 69, .35); color: #fff; }' +
+        '.links { padding-top: 10px; border-top: 1px solid #e0cf85; font-size: 12px; }' +
+        '.links div + div { margin-top: 4px; }' +
         'a { color: inherit; text-underline-offset: 2px; }' +
         'a:focus-visible { outline: 2px solid #2d2814; outline-offset: 2px; }' +
-        'kbd { padding: 1px 6px; border: 1px solid #b9aa62; border-radius: 4px; background: #fffbe6; font: inherit; font-weight: 700; }' +
+        'kbd { padding: 1px 6px; border: 1px solid #b9aa62; border-radius: 4px; background: #fffbe6; font: 700 12px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif; }' +
         '.show { display: none; width: 44px; height: 44px; border-radius: 50%; font-size: 18px; font-weight: 700; }' +
-        '@media (hover: none) { .show { display: block; } p { display: none; } }' +
+        '@media (hover: none) { .show { display: block; } kbd { display: none; } }' +
         '@media print { .panel, .show { display: none; } }' +
         '</style>' +
         '<aside class="panel" aria-labelledby="title">' +
-        '<div class="head"><h2 id="title"></h2><button type="button" class="hide" aria-label="Hide instructions">&times;</button></div>' +
+        '<div class="head"><h2 id="title"></h2><button type="button" class="reset" aria-label="Reset checked steps">Reset</button><button type="button" class="hide" aria-label="Hide instructions" aria-keyshortcuts="I" title="Press I to hide or show this note"><kbd>I</kbd>&times;</button></div>' +
         '<ol></ol>' +
-        '<p>Press <kbd>I</kbd> to hide or show this note.</p>' +
-        '<div class="from credits" hidden></div>' +
-        '<div class="from">A prototype from <a href="https://goodui.org/" target="_blank" rel="noopener">GoodUI</a></div>' +
-        '<div class="from"><a class="all" target="_blank" rel="noopener">All prototypes</a> &middot; <a class="code" target="_blank" rel="noopener">Code on GitHub</a></div>' +
+        '<div class="links"><div class="by"></div><div class="based"></div><div class="more"></div></div>' +
         '</aside>' +
         '<button type="button" class="show" aria-label="Show instructions">?</button>';
 
     root.querySelector('h2').textContent = data.title || 'Things to try';
-    root.querySelector('.all').href = HOME;
-    root.querySelector('.code').href = REPO + '/tree/main/' + FOLDER;
-    // "By Jane Doe · Based on X, Y": each part only if it's given.
-    var credits = root.querySelector('.credits');
-    function credit(label, sources) {
-        if (!sources) return;
-        credits.append((credits.hidden ? '' : ' \u00b7 ') + label + ' ');
-        credits.hidden = false;
-        [].concat(sources).forEach(function (source, i) {
-            var el = document.createElement(source.url ? 'a' : 'span');
-            el.textContent = source.name;
-            if (source.url) { el.href = source.url; el.target = '_blank'; el.rel = 'noopener'; }
-            credits.append(i ? ', ' : '', el);
-        });
+    // The links: "By Jane Doe · GoodUI", "Based on X, Y", "A/B test this · All prototypes · GitHub".
+    function add(line, separator, source) {
+        var box = root.querySelector(line), el = document.createElement(source.url ? 'a' : 'span');
+        el.textContent = source.name;
+        if (source.url) { el.href = source.url; el.target = '_blank'; el.rel = 'noopener'; }
+        box.append(box.childNodes.length ? separator : '', el);
     }
-    credit('By', data.author);
-    credit('Based on', data.basedOn);
-    if (data.abTest) {
-        var from = root.querySelector('.from:not(.credits)'), link = from.querySelector('a');
-        link.href = data.abTest;
-        link.textContent = 'A/B test this idea on GoodUI';
-        from.replaceChildren(link);
-    }
+    var DOT = ' \u00b7 ';
+    root.querySelector('.by').append(data.author ? 'By ' : 'A prototype from ');
+    if (data.author) add('.by', '', data.author);
+    add('.by', data.author ? DOT : '', { name: 'GoodUI', url: 'https://goodui.org/' });
+    if (data.basedOn) root.querySelector('.based').append('Based on ');
+    [].concat(data.basedOn || []).forEach(function (source, i) { add('.based', i ? ', ' : '', source); });
+    root.querySelector('.based').hidden = !data.basedOn;
+    if (data.abTest) add('.more', '', { name: 'A/B test this', url: data.abTest });
+    add('.more', DOT, { name: 'All prototypes', url: HOME });
+    add('.more', DOT, { name: 'GitHub', url: REPO + '/tree/main/' + FOLDER });
     var items = data.steps.map(function (step) {
         var li = document.createElement('li');
         li.textContent = step.text || step;
         root.querySelector('ol').appendChild(li);
-        return { li: li, target: step.target };
+        return { li: li, text: step.text || step, target: step.target, done: step.done || step.target };
     });
-    var RANGE = 160;   // px from a target where the tint starts
-    var MAX_TINT = 45; // % green just before the target; the rest comes with the hover
+    var MAX_RING = 5;  // px wide right next to the target; on it, the number fills green too
 
     // Pixels from the mouse to the nearest visible target of a step.
     function distance(item, x, y) {
@@ -129,10 +134,12 @@ To use it in a prototype:
         return nearest;
     }
     // Full green on the steps whose target is under the mouse. If there are none,
-    // a tint on the closest step. No event, or the mouse on the note: all off.
+    // a ring on the closest step. No event, or the mouse on the note: all off.
     function mark(e) {
-        var on = !!e && !hidden && e.target !== host;
-        var hit = false, closest = null, best = RANGE;
+        var on = !!e && !!e.target && !hidden && e.target !== host;
+        // The ring starts one window height away, so it also works from mid-page on tall screens.
+        var range = window.innerHeight;
+        var hit = false, closest = null, best = range;
         items.forEach(function (item) {
             var over = !!(on && item.target && e.target.closest(item.target));
             hit = hit || over;
@@ -144,12 +151,14 @@ To use it in a prototype:
             var d = item.target ? distance(item, e.clientX, e.clientY) : Infinity;
             if (d < best) { best = d; closest = item; }
         });
-        if (closest) closest.li.style.setProperty('--near', Math.round(MAX_TINT * (1 - best / RANGE)) + '%');
+        if (closest) closest.li.style.setProperty('--near', (MAX_RING * (1 - best / range)).toFixed(1) + 'px');
     }
 
     function draw() {
         root.querySelector('.panel').hidden = hidden;
         root.querySelector('.show').hidden = !hidden;
+        items.forEach(function (item) { item.li.classList.toggle('is-done', done.indexOf(item.text) >= 0); });
+        root.querySelector('.reset').hidden = !root.querySelector('.is-done');
     }
     function toggle() {
         hidden = !hidden;
@@ -160,6 +169,23 @@ To use it in a prototype:
         draw();
     }
 
+    function saveDone(texts) {
+        done = texts;
+        try { localStorage.setItem(DONE_KEY, JSON.stringify(done)); } catch (e) {}
+        draw();
+    }
+    function check(e) {
+        if (e.type === 'auxclick' && e.button !== 1) return; // middle-click opens links too
+        load(); // so that steps checked off in other tabs aren't lost
+        var item = items.filter(function (item) {
+            return item.done && done.indexOf(item.text) < 0 && e.target.closest(item.done);
+        })[0];
+        if (item) saveDone(done.concat(item.text));
+    }
+    // Capture: before the prototype reacts and changes the page.
+    document.addEventListener('click', check, true);
+    document.addEventListener('auxclick', check, true);
+    root.querySelector('.reset').addEventListener('click', function () { saveDone([]); });
     root.querySelector('.hide').addEventListener('click', toggle);
     root.querySelector('.show').addEventListener('click', toggle);
     document.addEventListener('keydown', function (e) {
@@ -167,10 +193,25 @@ To use it in a prototype:
         if (e.target.closest('input, textarea, select') || e.target.isContentEditable) return; // typing
         toggle();
     });
-    document.addEventListener('mousemove', mark);
-    document.addEventListener('mouseover', mark); // also fires when the page scrolls under the mouse
-    document.addEventListener('mouseout', function (e) { if (!e.relatedTarget) mark(null); }); // left the window
-    window.addEventListener('storage', function () { load(); draw(); }); // toggled in another tab
+    var mouse = null; // last position in the window
+    function follow(e) { mouse = { x: e.clientX, y: e.clientY }; mark(e); }
+    document.addEventListener('mousemove', follow);
+    document.addEventListener('mouseover', follow);
+    // Scrolling moves the targets under a still mouse.
+    window.addEventListener('scroll', function () {
+        if (mouse) mark({ target: document.elementFromPoint(mouse.x, mouse.y), clientX: mouse.x, clientY: mouse.y });
+    }, { passive: true });
+    document.addEventListener('mouseout', function (e) { if (!e.relatedTarget) { mouse = null; mark(null); } }); // left the window
+    // Changed in another tab: at once, and again when this tab comes back into view,
+    // in case it was asleep.
+    function refresh() { load(); draw(); }
+    window.addEventListener('storage', refresh);
+    window.addEventListener('focus', refresh);
+    window.addEventListener('pageshow', refresh);
+    document.addEventListener('visibilitychange', function () {
+        if (document.hidden) { mouse = null; mark(null); } // no leftover ring
+        else refresh();
+    });
 
     load();
     draw();

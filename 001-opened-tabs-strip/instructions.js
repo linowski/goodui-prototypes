@@ -10,10 +10,11 @@ window.PROTOTYPE_INSTRUCTIONS = {
         },
         {
             text: 'Go back to the listing and click another one or two.',
-            target: '#product .strip__back'
+            target: '#product .strip__back',
+            done: '.tile' // the second click on a thumbnail; the first one completes step 1
         },
         {
-            text: 'On a product page, click something in the "Opened tabs" strip to jump to that tab.',
+            text: 'On a product page, click something in the "Opened today" strip to jump to its tab.',
             // Not the current tab's own pill: clicking that does nothing.
             target: '#product .pill:not(.is-current)'
         }

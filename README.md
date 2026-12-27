@@ -10,19 +10,21 @@ To run them on your computer, download the whole repo and open `index.html` in a
 
 ```
 index.html                      home page, listing the prototypes
-001-embedded-tab-navigation/    one folder per prototype
+001-opened-tabs-strip/          one folder per prototype
     index.html                  the prototype
     instructions.js             things to try, author and credits
 _shared/
     wireframe.css               basic look: colours, buttons, product grid
     instructions-panel.js       the yellow note (press I to hide or show it)
+    favicon.svg                 GoodUI icon for the browser tab
 ```
 
 ## Add a prototype
 
 1. Create a folder with the next number and a short name, such as `002-short-name`.
-2. Add an `index.html` with the shared styles in its `<head>`, before its own `<style>`:
+2. Add an `index.html` with the shared icon and styles in its `<head>`, before its own `<style>`:
    ```html
+   <link rel="icon" href="../_shared/favicon.svg">
    <link rel="stylesheet" href="../_shared/wireframe.css">
    ```
    and the note just before `</body>`:
@@ -41,22 +43,31 @@ _shared/
        ]
    };
    ```
-   `target` is a CSS selector. The step's number turns green when the mouse is over a match. All options are described at the top of `_shared/instructions-panel.js`.
+   `target` is a CSS selector. The step's number turns green when the mouse is over a match, and clicking it checks the step off. All options are described at the top of `_shared/instructions-panel.js`.
 4. Add it to the list in the home page, `index.html`.
 
 ## Make a variation
 
-Give it its own folder next to the original, with a letter after the number: `001b-short-name`, then `001c-...`. Leave the original as it is.
+A variation is a prototype like any other: it gets its own folder with the next free number, whatever it's based on. Leave the original as it is. `basedOn` records where it came from, so a variation can have variations of its own:
 
-1. Copy the original's folder and rename it.
+```
+001-opened-tabs-strip/
+002-tabs-in-sidebar/            based on 001
+003-something-else/             a new idea
+004-sidebar-with-thumbnails/    based on 002
+```
+
+Numbers are only IDs, so don't reuse or change them: they're part of the web address. If someone else takes your number before your pull request is merged, move to the next free one.
+
+1. Copy the folder of the prototype you're starting from and rename it.
 2. Say what you changed and why in the comment at the top of `index.html`.
-3. In `instructions.js`, update the steps, put yourself as `author`, and link `basedOn` to the original:
+3. In `instructions.js`, update the steps, put yourself as `author`, and link `basedOn` to the one you started from:
    ```js
-   basedOn: { name: '001 Embedded tab navigation', url: '../001-embedded-tab-navigation/index.html' }
+   basedOn: { name: '001 Opened tabs strip', url: '../001-opened-tabs-strip/index.html' }
    ```
    Remove `abTest` if the original has it, unless it applies to yours too.
 4. If the original saves anything in the browser, change its key prefix. In 001 it's `oint-proto`, which also names the tabs. With the same prefix, the two versions would mix up each other's data.
-5. Add it to the home page under the original.
+5. Add it to the home page, and mention what it's based on.
 
 ## Contribute
 

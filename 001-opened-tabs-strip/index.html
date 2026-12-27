@@ -15,40 +15,49 @@ This file is both pages: the listing, and with #product=<slug> a product page.
   a second one.
 - Every product tab keeps its own localStorage entry while it is open and removes
   it when it closes; the other tabs hear about it through the "storage" event.
-- "Clicked today" (listing) keeps products after their tab closes; "Opened tabs"
-  (product page) lists only the ones open right now.
+- The strip is the same on both pages: every product opened today, also after its
+  tab closes, with a green dot on the ones still open. A product page adds a link
+  back to the listing.
+- The newest come first, in at most two rows; "+7 more" opens the rest in
+  place. Clicking a product that's already listed doesn't move it. A product
+  page's own pill is never among the hidden ones.
 
 - Zero state: the listing has no strip until the first product is clicked
-  ("Clear clicked today" goes back to it).
+  ("Clear opened today" goes back to it).
 
 Known limits:
 - Tabs opened with ctrl/middle-click are listed, but the browser doesn't let the
   page switch to them: their pill opens another tab.
 - A crashed or unloaded (sleeping) tab drops off after about 3 minutes.
 -->
+<link rel="icon" href="../_shared/favicon.svg">
 <link rel="stylesheet" href="../_shared/wireframe.css">
 <style>
-.strip { display: flex; align-items: flex-start; gap: 10px; min-height: 58px; padding: 12px 16px; border-radius: 12px; background: var(--block); }
+/* Label (and on a product page the back link) on the first line, the pills below at full width.
+   The top padding is smaller because the text's line has some space of its own:
+   it looks like 16px on every side. */
+.strip { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 11px 16px 16px; border-radius: 12px; background: var(--block); }
 /* First click: the listing's strip opens up and pushes the page down (-20px =
    main's gap). Only then; a page that loads with the strip just shows it. */
 .strip.is-entering { animation: strip-in .3s ease-out; }
-@keyframes strip-in { from { max-height: 0; min-height: 0; margin-bottom: -20px; padding-top: 0; padding-bottom: 0; overflow: hidden; opacity: 0; } to { max-height: 58px; margin-bottom: 0; overflow: hidden; opacity: 1; } }
+@keyframes strip-in { from { max-height: 0; min-height: 0; margin-bottom: -20px; padding-top: 0; padding-bottom: 0; overflow: hidden; opacity: 0; } to { max-height: 88px; margin-bottom: 0; overflow: hidden; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .strip.is-entering { animation: none; } }
-/* Fixed widths for the listing's pill and the label: the bar keeps its layout on
-   both pages, so the pills stay in the same place. */
 /* Back to the listing: a plain text link with an arrow, not a pill. */
-.strip__back { flex: none; min-width: 134px; margin-right: 6px; display: inline-flex; align-items: center; gap: 7px; line-height: 33px; color: var(--action); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+/* The padding makes it easier to tap; the margin cancels it in the layout. */
+.strip__back { flex: none; display: inline-flex; align-items: center; gap: 7px; margin: -6px 0; padding: 6px 0; line-height: 20px; color: var(--action); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; }
 /* Only the words are underlined, not the arrow. */
 .strip__back-text { text-decoration: underline; text-underline-offset: 3px; }
 .strip__back:hover .strip__back-text { text-decoration-thickness: 2px; }
 .strip__arrow { flex: none; display: block; }
-/* As tall as a pill (33px), so it lines up with the first line when pills wrap. */
-.strip__label { flex: none; min-width: 112px; line-height: 33px; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
-.strip__pills { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.strip__label { flex: none; line-height: 20px; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.strip__pills { flex: 0 0 100%; display: flex; flex-wrap: wrap; gap: 6px; }
 .pill { display: inline-flex; align-items: center; gap: 7px; padding: 8px 13px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 1px var(--action-line); color: var(--action); font-size: 14px; font-weight: 600; line-height: 1.2; text-decoration: none; white-space: nowrap; }
 .pill:hover { background: var(--action-wash); box-shadow: inset 0 0 0 1px var(--action); }
 .pill.is-current { background: var(--active); box-shadow: none; color: #fff; }
-/* Listing: a dot on the products whose tab is still open. */
+/* "+7 more" / "Show less", after the last pill and as tall as one. */
+.strip__more { padding: 8px 9px; border: 0; background: none; color: var(--action); font: inherit; font-size: 14px; font-weight: 600; line-height: 1.2; white-space: nowrap; cursor: pointer; }
+.strip__more:hover { text-decoration: underline; text-underline-offset: 3px; }
+/* A dot on the products whose tab is still open. */
 .pill.is-open::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #1f9d55; }
 
 .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
@@ -67,21 +76,20 @@ Known limits:
 
 @media (max-width: 640px) {
     .detail, .filler { grid-template-columns: 1fr; }
-    .strip { flex-direction: column; align-items: flex-start; }
 }
 </style>
 </head>
 <body>
 <main id="listing" hidden>
-    <div class="strip" id="clicked-strip" hidden><a class="strip__back" href="#" data-open="" aria-label="Back to running shoes"><svg class="strip__arrow" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M10.5 6H2M5.5 2.5 2 6l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter"/></svg><span class="strip__back-text">Running shoes</span></a><span class="strip__label">Clicked today</span><div class="strip__pills" data-pills="clicked"></div></div>
+    <div class="strip" id="clicked-strip" hidden><span class="strip__label">Opened today</span><div class="strip__pills" data-pills></div></div>
     <div class="head"><h1>Running shoes</h1><input type="search" class="search" id="search" placeholder="Search" aria-label="Search running shoes"></div>
     <div class="grid" id="grid"></div>
     <p class="none" id="none" hidden>No shoes match your search.</p>
-    <button type="button" class="clear" id="clear">Clear clicked today</button>
+    <button type="button" class="clear" id="clear">Clear opened today</button>
 </main>
 
 <main id="product" hidden>
-    <div class="strip"><a class="strip__back" href="#" data-open="" aria-label="Back to running shoes"><svg class="strip__arrow" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M10.5 6H2M5.5 2.5 2 6l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter"/></svg><span class="strip__back-text">Running shoes</span></a><span class="strip__label">Opened tabs</span><div class="strip__pills" data-pills="open"></div></div>
+    <div class="strip"><span class="strip__label">Opened today</span><a class="strip__back" href="#" data-open="" aria-label="Back to all running shoes"><svg class="strip__arrow" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M10.5 6H2M5.5 2.5 2 6l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter"/></svg><span class="strip__back-text">All running shoes</span></a><div class="strip__pills" data-pills></div></div>
     <div class="detail">
         <div class="block detail__img"></div>
         <div class="detail__info">
@@ -118,7 +126,7 @@ Known limits:
     ].map(function (p) {
         return { slug: p[0].toLowerCase().replace(/ /g, '-'), name: p[0], price: p[1] };
     });
-    var TAB = 'oint-proto:tab:';         // + tab id: { slug, opened, seen }
+    var TAB = 'oint-proto:tab:';         // + tab id: { slug, seen }
     var CLICKED = 'oint-proto:clicked';  // { day, slugs }
     var BEAT = 15000;                    // an open tab confirms itself this often
     var STALE = 180000;                  // browsers slow background timers to about 1 a minute
@@ -136,28 +144,21 @@ Known limits:
     function register() {
         var product = current();
         if (!product) { unregister(); return; }
-        // Kept across a reload, so the tab holds its place in the strip.
-        var key = 'opened:' + product.slug, opened = Date.now();
-        try {
-            opened = +sessionStorage.getItem(key) || opened;
-            sessionStorage.setItem(key, opened);
-        } catch (e) {}
-        write(TAB + tabId, { slug: product.slug, opened: opened, seen: Date.now() });
+        write(TAB + tabId, { slug: product.slug, seen: Date.now() });
     }
     function unregister() { try { localStorage.removeItem(TAB + tabId); } catch (e) {} }
 
     function openSlugs() {
-        var tabs = [];
+        var slugs = [];
         try {
             Object.keys(localStorage).forEach(function (key) {
                 if (key.indexOf(TAB) !== 0) return;
                 var tab = read(key);
                 if (!tab || !find(tab.slug) || Date.now() - tab.seen > STALE) localStorage.removeItem(key);
-                else tabs.push(tab);
+                else slugs.push(tab.slug);
             });
         } catch (e) {}
-        tabs.sort(function (a, b) { return a.opened - b.opened; });
-        return tabs.map(function (t) { return t.slug; }).filter(function (s, i, all) { return all.indexOf(s) === i; });
+        return slugs;
     }
 
     // ---- What was clicked today ----
@@ -191,15 +192,49 @@ Known limits:
                 pill.classList.add('is-current');
                 pill.setAttribute('aria-current', 'page');
             }
-            if (!product && open.indexOf(slug) >= 0) {
+            if (open.indexOf(slug) >= 0) {
                 pill.classList.add('is-open');
                 pill.title = 'Open in a tab';
             }
             box.appendChild(pill);
         });
+        var more = document.createElement('button');
+        more.type = 'button';
+        more.className = 'strip__more';
+        box.appendChild(more);
+    }
+    // Two rows of pills, the rest behind "+7 more", unless it was opened.
+    function fit(box) {
+        var pills = [].slice.call(box.querySelectorAll('.pill')), more = box.querySelector('.strip__more'), strip = box.closest('.strip');
+        if (!pills.length || !strip.clientWidth) return; // empty, or on the page that isn't showing
+        // Same pills, width and choice as last time: nothing to do.
+        var fitted = [box.dataset.state, strip.clientWidth, box.dataset.expanded].join();
+        if (box.dataset.fitted === fitted) return;
+        box.dataset.fitted = fitted;
+        pills.forEach(function (pill) { pill.hidden = false; });
+        more.hidden = true;
+        var rowHeight = pills[0].offsetHeight + parseFloat(getComputedStyle(box).rowGap);
+        function fits(el) { return el.offsetTop < pills[0].offsetTop + 1.5 * rowHeight; }
+        if (fits(pills[pills.length - 1])) return;
+        more.hidden = false;
+        var expanded = box.dataset.expanded === 'true', count = 0;
+        more.setAttribute('aria-expanded', expanded);
+        more.textContent = 'Show less';
+        if (expanded) return;
+        // Hide from the end (the oldest) until the button fits too.
+        more.textContent = '+' + pills.length + ' more'; // widest it can get
+        for (var i = pills.length - 1; i > 0 && !fits(more); i--) {
+            if (pills[i].classList.contains('is-current')) continue;
+            pills[i].hidden = true;
+            count++;
+        }
+        more.textContent = '+' + count + ' more';
     }
     function draw() {
-        var product = current(), open = openSlugs();
+        var product = current(), slugs = clickedSlugs().reverse(); // newest first
+        // This page's own product always shows, also after midnight or a "Clear".
+        if (product && slugs.indexOf(product.slug) < 0) slugs.unshift(product.slug);
+        var allOpen = openSlugs(), open = slugs.filter(function (slug) { return allOpen.indexOf(slug) >= 0; });
         var listing = document.getElementById('listing'), strip = document.getElementById('clicked-strip');
         // Animate the strip only when it appears on a listing that was already showing.
         var wasShowing = !listing.hidden && strip.hidden;
@@ -210,11 +245,11 @@ Known limits:
             document.getElementById('name').textContent = product.name;
             document.getElementById('price').textContent = product.price;
         }
-        drawPills(document.querySelector('[data-pills="clicked"]'), clickedSlugs(), open, null);
-        drawPills(document.querySelector('[data-pills="open"]'), open, open, product);
+        document.querySelectorAll('[data-pills]').forEach(function (box) { drawPills(box, slugs, open, product); });
         // Zero state: no strip until something was clicked.
         strip.hidden = document.getElementById('clear').hidden = !clickedSlugs().length;
         strip.classList.toggle('is-entering', wasShowing && !strip.hidden && !product);
+        document.querySelectorAll('[data-pills]').forEach(fit); // once they're showing, so they can be measured
     }
     // This tab's page: on load, and when its address changes.
     function start() {
@@ -268,6 +303,14 @@ Known limits:
         var tab = window.open(hrefOf(slug), tabName(slug));
         if (tab) tab.focus();
         else location.href = hrefOf(slug); // pop-up blocked: open it here
+    });
+    document.querySelectorAll('[data-pills]').forEach(function (box) {
+        box.addEventListener('click', function (e) {
+            if (!e.target.closest('.strip__more')) return;
+            box.dataset.expanded = box.dataset.expanded !== 'true';
+            fit(box);
+        });
+        new ResizeObserver(function () { fit(box); }).observe(box.closest('.strip'));
     });
     document.getElementById('clear').addEventListener('click', function () {
         try { localStorage.removeItem(CLICKED); } catch (e) {}
