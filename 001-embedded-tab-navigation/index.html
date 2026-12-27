@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Running shoes</title>
 <!--
-Prototype: opened tabs strip, with real browser tabs. One file, no build, no server.
+Prototype: opened tabs strip, with real browser tabs. No build, no server.
+The floating note comes from instructions.js and ../_shared/instructions-panel.js;
+the prototype itself is this one file and works without them.
 
 This file is both pages: the listing, and with #product=<slug> a product page.
 - Clicking a product opens it in a real tab named after the product, so clicking
@@ -311,5 +313,7 @@ a { color: inherit; }
     start();
 })();
 </script>
+<script src="instructions.js"></script>
+<script src="../_shared/instructions-panel.js"></script>
 </body>
 </html>
