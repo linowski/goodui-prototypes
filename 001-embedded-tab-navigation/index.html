@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Running shoes</title>
+<!--
+Prototype: opened tabs strip, with real browser tabs. One file, no build, no server.
+
+This file is both pages: the listing, and with #product=<slug> a product page.
+- Clicking a product opens it in a real tab named after the product, so clicking
+  it again (tile or pill, from any tab) switches to that tab instead of opening
+  a second one.
+- Every product tab keeps its own localStorage entry while it is open and removes
+  it when it closes; the other tabs hear about it through the "storage" event.
+- "Clicked today" (listing) keeps products after their tab closes; "Opened tabs"
+  (product page) lists only the ones open right now.
+
+- Zero state: the listing has no strip until the first product is clicked
+  ("Clear clicked today" goes back to it).
+
+Known limits:
+- Tabs opened with ctrl/middle-click are listed, but the browser doesn't let the
+  page switch to them: their pill opens another tab.
+- A crashed or unloaded (sleeping) tab drops off after about 3 minutes.
+-->
+<style>
+/* Colour rule: blue = you can click it, dark = selected. Same values as the
+   templates' --goodui-wf-* settings (_template-config-sections.php in the ProcessWire repo). */
+:root { --block: #f4f4f4; --active: #111; --muted: #666; --action: #3d5fbe; --action-dark: #2a4699; --action-line: #b0bce8; --action-wash: #f4f6fd; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; padding: 32px 24px; background: #fff; color: #222; font: 16px/1.4 "Segoe UI", system-ui, -apple-system, sans-serif; }
+main { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+h1 { margin: 0; font-size: 32px; font-weight: 700; line-height: 1.2; color: #333; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid #2f6fdc; outline-offset: 2px; }
+
+.strip { display: flex; align-items: flex-start; gap: 10px; min-height: 58px; padding: 12px 16px; border-radius: 12px; background: var(--block); }
+/* First click: the listing's strip opens up and pushes the page down (-20px =
+   main's gap). Only then; a page that loads with the strip just shows it. */
+.strip.is-entering { animation: strip-in .3s ease-out; }
+@keyframes strip-in { from { max-height: 0; min-height: 0; margin-bottom: -20px; padding-top: 0; padding-bottom: 0; overflow: hidden; opacity: 0; } to { max-height: 58px; margin-bottom: 0; overflow: hidden; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .strip.is-entering { animation: none; } }
+/* Fixed widths for the listing's pill and the label: the bar keeps its layout on
+   both pages, so the pills stay in the same place. */
+/* Back to the listing: a plain text link with an arrow, not a pill. */
+.strip__back { flex: none; min-width: 134px; margin-right: 6px; display: inline-flex; align-items: center; gap: 7px; line-height: 33px; color: var(--action); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+/* Only the words are underlined, not the arrow. */
+.strip__back-text { text-decoration: underline; text-underline-offset: 3px; }
+.strip__back:hover .strip__back-text { text-decoration-thickness: 2px; }
+.strip__arrow { flex: none; display: block; }
+/* As tall as a pill (33px), so it lines up with the first line when pills wrap. */
+.strip__label { flex: none; min-width: 112px; line-height: 33px; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.strip__pills { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.pill { display: inline-flex; align-items: center; gap: 7px; padding: 8px 13px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 1px var(--action-line); color: var(--action); font-size: 14px; font-weight: 600; line-height: 1.2; text-decoration: none; white-space: nowrap; }
+.pill:hover { background: var(--action-wash); box-shadow: inset 0 0 0 1px var(--action); }
+.pill.is-current { background: var(--active); box-shadow: none; color: #fff; }
+/* Listing: a dot on the products whose tab is still open. */
+.pill.is-open::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #1f9d55; }
+
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
+.search { flex: 0 1 320px; min-width: 0; padding: 12px 16px; border: 0; border-radius: 12px; background: var(--block); color: inherit; font: inherit; }
+.none { margin: 0; color: var(--muted); }
+
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 18px; }
+.tile { display: flex; flex-direction: column; text-decoration: none; }
+.tile__img { aspect-ratio: 16 / 9; margin-bottom: 8px; border-radius: 12px; background: var(--block); transition: background-color .15s; }
+.tile:hover .tile__img { background: #e8e8e8; }
+.tile__name { color: var(--action); font-weight: 700; }
+.price { color: var(--muted); }
+
+.detail { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+.detail__img { aspect-ratio: 4 / 3; border-radius: 12px; background: var(--block); }
+.detail__info { display: flex; flex-direction: column; gap: 8px; }
+.btn { margin-top: 8px; padding: 18px; border: 0; border-radius: 12px; background: var(--action); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.btn:hover { background: var(--action-dark); }
+/* Filler text on the product page: grey lines in three columns. */
+.filler { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 24px; margin-top: 20px; }
+.filler__par { display: flex; flex-direction: column; gap: 10px; }
+.filler__par + .filler__par { margin-top: 28px; }
+.filler__line { height: 10px; border-radius: 3px; background: #e9e9e9; }
+.clear { align-self: flex-start; font-size: 14px; text-underline-offset: 3px; }
+.clear { padding: 0; border: 0; background: none; color: var(--action); font-family: inherit; text-decoration: underline; cursor: pointer; }
+
+@media (max-width: 640px) {
+    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .detail, .filler { grid-template-columns: 1fr; }
+    .strip { flex-direction: column; align-items: flex-start; }
+}
+</style>
+</head>
+<body>
+<main id="listing" hidden>
+    <div class="strip" id="clicked-strip" hidden><a class="strip__back" href="#" data-open="" aria-label="Back to running shoes"><svg class="strip__arrow" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M10.5 6H2M5.5 2.5 2 6l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter"/></svg><span class="strip__back-text">Running shoes</span></a><span class="strip__label">Clicked today</span><div class="strip__pills" data-pills="clicked"></div></div>
+    <div class="head"><h1>Running shoes</h1><input type="search" class="search" id="search" placeholder="Search" aria-label="Search running shoes"></div>
+    <div class="grid" id="grid"></div>
+    <p class="none" id="none" hidden>No shoes match your search.</p>
+    <button type="button" class="clear" id="clear">Clear clicked today</button>
+</main>
+
+<main id="product" hidden>
+    <div class="strip"><a class="strip__back" href="#" data-open="" aria-label="Back to running shoes"><svg class="strip__arrow" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M10.5 6H2M5.5 2.5 2 6l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" stroke-linejoin="miter"/></svg><span class="strip__back-text">Running shoes</span></a><span class="strip__label">Opened tabs</span><div class="strip__pills" data-pills="open"></div></div>
+    <div class="detail">
+        <div class="detail__img"></div>
+        <div class="detail__info">
+            <h1 id="name"></h1>
+            <span class="price" id="price"></span>
+            <button type="button" class="btn">Add to cart</button>
+        </div>
+    </div>
+    <div class="filler" id="filler" aria-hidden="true"></div>
+</main>
+
+<script>
+(function () {
+    'use strict';
+    // 50 products, for a long listing. The slug comes from the name: 'Trail runner' -> 'trail-runner'.
+    var PRODUCTS = [
+        ['Trail runner', '$89'], ['Road racer', '$120'], ['Daily trainer', '$95'],
+        ['Track spike', '$70'], ['Hiking boot', '$140'], ['Court shoe', '$85'],
+        ['Gym trainer', '$75'], ['Marathon flat', '$160'], ['Tempo trainer', '$130'],
+        ['Cushion cruiser', '$145'], ['Stability trainer', '$125'], ['Recovery runner', '$110'],
+        ['Carbon racer', '$225'], ['Speed trainer', '$135'], ['Mud runner', '$115'],
+        ['Fell runner', '$125'], ['Ultra trail', '$165'], ['Winter runner', '$150'],
+        ['Waterproof trail', '$155'], ['Lightweight flat', '$105'], ['Barefoot runner', '$90'],
+        ['Wide-fit trainer', '$100'], ['Treadmill trainer', '$80'], ['Sprint spike', '$95'],
+        ['Distance spike', '$85'], ['Cross-country spike', '$75'], ['Middle-distance spike', '$90'],
+        ['Racing flat', '$110'], ['Half-marathon racer', '$170'], ['Triathlon racer', '$155'],
+        ['Long-run trainer', '$140'], ['Easy-day trainer', '$90'], ['Max cushion trainer', '$160'],
+        ['Low-drop trainer', '$115'], ['Zero-drop runner', '$120'], ['Rocker trainer', '$150'],
+        ['Knit runner', '$85'], ['Mesh runner', '$70'], ['Reflective runner', '$105'],
+        ['City runner', '$95'], ['Beach runner', '$65'], ['Gravel runner', '$130'],
+        ['Mountain runner', '$145'], ['Desert runner', '$135'], ['Snow runner', '$160'],
+        ['Walking shoe', '$80'], ['Approach shoe', '$125'], ['Trail hiker', '$130'],
+        ['Beginner runner', '$60'], ['Classic runner', '$75']
+    ].map(function (p) {
+        return { slug: p[0].toLowerCase().replace(/ /g, '-'), name: p[0], price: p[1] };
+    });
+    var TAB = 'oint-proto:tab:';         // + tab id: { slug, opened, seen }
+    var CLICKED = 'oint-proto:clicked';  // { day, slugs }
+    var BEAT = 15000;                    // an open tab confirms itself this often
+    var STALE = 180000;                  // browsers slow background timers to about 1 a minute
+    var tabId = Date.now().toString(36) + Math.random().toString(36).slice(2);
+    var BASE = location.href.split('#')[0];
+
+    function find(slug) { return PRODUCTS.filter(function (p) { return p.slug === slug; })[0]; }
+    function current() { return find((location.hash.match(/^#product=(.+)$/) || [])[1]); }
+    function hrefOf(slug) { return BASE + (slug ? '#product=' + slug : '#'); }
+    function tabName(slug) { return 'oint-proto-' + (slug || 'listing'); }
+    function read(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }
+    function write(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {} }
+
+    // ---- Which tabs are open ----
+    function register() {
+        var product = current();
+        if (!product) { unregister(); return; }
+        // Kept across a reload, so the tab holds its place in the strip.
+        var key = 'opened:' + product.slug, opened = Date.now();
+        try {
+            opened = +sessionStorage.getItem(key) || opened;
+            sessionStorage.setItem(key, opened);
+        } catch (e) {}
+        write(TAB + tabId, { slug: product.slug, opened: opened, seen: Date.now() });
+    }
+    function unregister() { try { localStorage.removeItem(TAB + tabId); } catch (e) {} }
+
+    function openSlugs() {
+        var tabs = [];
+        try {
+            Object.keys(localStorage).forEach(function (key) {
+                if (key.indexOf(TAB) !== 0) return;
+                var tab = read(key);
+                if (!tab || !find(tab.slug) || Date.now() - tab.seen > STALE) localStorage.removeItem(key);
+                else tabs.push(tab);
+            });
+        } catch (e) {}
+        tabs.sort(function (a, b) { return a.opened - b.opened; });
+        return tabs.map(function (t) { return t.slug; }).filter(function (s, i, all) { return all.indexOf(s) === i; });
+    }
+
+    // ---- What was clicked today ----
+    function clickedSlugs() {
+        var saved = read(CLICKED);
+        return saved && saved.day === new Date().toDateString() ? saved.slugs.filter(find) : [];
+    }
+    function addClicked(slug) {
+        var slugs = clickedSlugs();
+        if (slugs.indexOf(slug) < 0) write(CLICKED, { day: new Date().toDateString(), slugs: slugs.concat(slug) });
+    }
+
+    // ---- Drawing ----
+    function link(slug, className) {
+        var a = document.createElement('a');
+        a.className = className;
+        a.href = hrefOf(slug);
+        a.dataset.open = slug;
+        return a;
+    }
+    function drawPills(box, slugs, open, product) {
+        // Unchanged: leave it alone, so keyboard focus isn't lost.
+        var state = JSON.stringify([slugs, open, product && product.slug]);
+        if (box.dataset.state === state) return;
+        box.dataset.state = state;
+        box.textContent = '';
+        slugs.forEach(function (slug) {
+            var pill = link(slug, 'pill');
+            pill.textContent = find(slug).name;
+            if (product && product.slug === slug) {
+                pill.classList.add('is-current');
+                pill.setAttribute('aria-current', 'page');
+            }
+            if (!product && open.indexOf(slug) >= 0) {
+                pill.classList.add('is-open');
+                pill.title = 'Open in a tab';
+            }
+            box.appendChild(pill);
+        });
+    }
+    function draw() {
+        var product = current(), open = openSlugs();
+        var listing = document.getElementById('listing'), strip = document.getElementById('clicked-strip');
+        // Animate the strip only when it appears on a listing that was already showing.
+        var wasShowing = !listing.hidden && strip.hidden;
+        listing.hidden = !!product;
+        document.getElementById('product').hidden = !product;
+        document.title = product ? product.name : 'Running shoes';
+        if (product) {
+            document.getElementById('name').textContent = product.name;
+            document.getElementById('price').textContent = product.price;
+        }
+        drawPills(document.querySelector('[data-pills="clicked"]'), clickedSlugs(), open, null);
+        drawPills(document.querySelector('[data-pills="open"]'), open, open, product);
+        // Zero state: no strip until something was clicked.
+        strip.hidden = document.getElementById('clear').hidden = !clickedSlugs().length;
+        strip.classList.toggle('is-entering', wasShowing && !strip.hidden && !product);
+    }
+    // This tab's page: on load, and when its address changes.
+    function start() {
+        var product = current();
+        window.name = tabName(product && product.slug);
+        if (product) addClicked(product.slug); // also covers ctrl/middle-click
+        register();
+        draw();
+    }
+
+    PRODUCTS.forEach(function (p) {
+        var tile = link(p.slug, 'tile');
+        [['tile__img', ''], ['tile__name', p.name], ['price', p.price]].forEach(function (part) {
+            var span = document.createElement('span');
+            span.className = part[0];
+            span.textContent = part[1];
+            tile.appendChild(span);
+        });
+        document.getElementById('grid').appendChild(tile);
+    });
+
+    // Filler text: columns > paragraphs > line widths in %.
+    [
+        [[96, 90, 94, 88, 92, 60], [94, 97, 89, 95, 91, 96, 87, 93, 45]],
+        [[97, 91, 88, 94, 86, 93], [98, 95, 97, 90, 96, 94, 88, 96, 70]],
+        [[89, 98, 86, 94, 92, 88, 22], [90, 96, 92, 98, 91, 87, 95, 74]]
+    ].forEach(function (pars) {
+        var col = document.createElement('div');
+        pars.forEach(function (widths) {
+            var par = document.createElement('div');
+            par.className = 'filler__par';
+            widths.forEach(function (width) {
+                var line = document.createElement('div');
+                line.className = 'filler__line';
+                line.style.width = width + '%';
+                par.appendChild(line);
+            });
+            col.appendChild(par);
+        });
+        document.getElementById('filler').appendChild(col);
+    });
+
+    // ---- Events ----
+    document.addEventListener('click', function (e) {
+        var a = e.target.closest('[data-open]');
+        if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; // the browser's own "open in new tab"
+        e.preventDefault();
+        var slug = a.dataset.open, product = current();
+        if (slug === (product ? product.slug : '')) return; // already here
+        // Same name = same tab: opens it, or switches to it if it's already open.
+        var tab = window.open(hrefOf(slug), tabName(slug));
+        if (tab) tab.focus();
+        else location.href = hrefOf(slug); // pop-up blocked: open it here
+    });
+    document.getElementById('clear').addEventListener('click', function () {
+        try { localStorage.removeItem(CLICKED); } catch (e) {}
+        draw();
+    });
+    document.getElementById('search').addEventListener('input', function () {
+        var words = this.value.trim().toLowerCase(), found = 0;
+        document.querySelectorAll('#grid .tile').forEach(function (tile) {
+            tile.hidden = find(tile.dataset.open).name.toLowerCase().indexOf(words) < 0;
+            if (!tile.hidden) found++;
+        });
+        document.getElementById('none').hidden = found > 0;
+    });
+    window.addEventListener('storage', draw);          // another tab opened, closed or clicked
+    window.addEventListener('hashchange', start);
+    window.addEventListener('pagehide', unregister);   // closing, reloading or leaving
+    window.addEventListener('pageshow', function (e) { if (e.persisted) start(); });
+    document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) { register(); draw(); }  // back from sleep
+    });
+    setInterval(function () { register(); draw(); }, BEAT);
+    start();
+})();
+</script>
+</body>
+</html>
