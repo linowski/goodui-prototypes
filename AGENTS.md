@@ -14,6 +14,7 @@ Read `README.md` first: it covers the folder structure and how to add a prototyp
 - `_shared` affects every prototype. After changing it, check all of them and the home page.
 - Use `wireframe.css` before writing new styles. Move something into it only when a second prototype needs it; the idea being tested stays in its own folder.
 - Colour rule: blue = clickable, dark = selected. Keep the look plain and grey, so the idea stands out.
+- `prototypes.js` is the only list of prototypes: the home page and the related prototypes in the note come from it.
 - The options for `instructions.js` are described at the top of `instructions-panel.js`. Update that comment and the README when they change.
 
 ## Each prototype

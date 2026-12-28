@@ -1,8 +1,6 @@
 // Shown by ../_shared/instructions-panel.js
 window.PROTOTYPE_INSTRUCTIONS = {
     author: { name: 'Jakub Linowski' },
-    // Not live yet. Once it is, uncomment this and the matching link in ../index.html.
-    // abTest: 'https://goodui.org/ab-test-this/open-in-a-new-tab/',
     steps: [
         {
             text: 'Click any thumbnail. The product opens in its own browser tab.',

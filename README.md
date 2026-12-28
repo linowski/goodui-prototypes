@@ -15,6 +15,7 @@ index.html                      home page, listing the prototypes
     instructions.js             things to try, author and credits
 _shared/
     wireframe.css               basic look: colours, buttons, product grid
+    prototypes.js               the list of prototypes, for the home page and the note
     instructions-panel.js       the yellow note (press I to hide or show it)
     favicon.svg                 GoodUI icon for the browser tab
 ```
@@ -30,6 +31,7 @@ _shared/
    and the note just before `</body>`:
    ```html
    <script src="instructions.js"></script>
+   <script src="../_shared/prototypes.js"></script>
    <script src="../_shared/instructions-panel.js"></script>
    ```
 3. Add an `instructions.js`. Only `steps` is required:
@@ -44,11 +46,11 @@ _shared/
    };
    ```
    `target` is a CSS selector. The step's number turns green when the mouse is over a match, and clicking it checks the step off. All options are described at the top of `_shared/instructions-panel.js`.
-4. Add it to the list in the home page, `index.html`.
+4. Add it to `_shared/prototypes.js`. That puts it on the home page.
 
 ## Make a variation
 
-A variation is a prototype like any other: it gets its own folder with the next free number, whatever it's based on. Leave the original as it is. `basedOn` records where it came from, so a variation can have variations of its own:
+A variation is a prototype like any other: it gets its own folder with the next free number, whatever it's based on. Leave the original as it is. `basedOn` in `_shared/prototypes.js` records where it came from, so a variation can have variations of its own:
 
 ```
 001-opened-tabs-strip/
@@ -61,13 +63,18 @@ Numbers are only IDs, so don't reuse or change them: they're part of the web add
 
 1. Copy the folder of the prototype you're starting from and rename it.
 2. Say what you changed and why in the comment at the top of `index.html`.
-3. In `instructions.js`, update the steps, put yourself as `author`, and link `basedOn` to the one you started from:
-   ```js
-   basedOn: { name: '001 Opened tabs strip', url: '../001-opened-tabs-strip/index.html' }
-   ```
-   Remove `abTest` if the original has it, unless it applies to yours too.
+3. In `instructions.js`, update the steps and put yourself as `author`.
 4. If the original saves anything in the browser, change its key prefix. In 001 it's `oint-proto`, which also names the tabs. With the same prefix, the two versions would mix up each other's data.
-5. Add it to the home page, and mention what it's based on.
+5. Add it to `_shared/prototypes.js`, with the folder you started from as `basedOn`:
+   ```js
+   {
+       folder: '002-short-name',
+       name: 'Short name',
+       about: 'One line on what\'s different.',
+       basedOn: '001-opened-tabs-strip'
+   }
+   ```
+   The notes of both prototypes then list each other as related.
 
 ## Contribute
 

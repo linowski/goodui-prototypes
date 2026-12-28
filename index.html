@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GoodUI prototypes</title>
-<!-- Home page: add one <li> per prototype. -->
+<!-- Home page. The list comes from _shared/prototypes.js. -->
 <link rel="icon" href="_shared/favicon.svg">
 <link rel="stylesheet" href="_shared/wireframe.css">
 <style>
@@ -22,16 +22,36 @@ p { margin: 2px 0 0; color: var(--muted); }
 <main>
     <h1>GoodUI prototypes</h1>
     <p>Interactive UI ideas to try out, from <a href="https://goodui.org/">GoodUI</a>.</p>
-    <ul>
-        <li>
-            <a href="001-opened-tabs-strip/index.html">001 Opened tabs strip</a>
-            <p>Products open in real browser tabs, and a strip on the page lets you jump between them.</p>
-            <!-- Not live yet. Once it is, uncomment this and abTest in 001's instructions.js.
-            <p><a href="https://goodui.org/ab-test-this/open-in-a-new-tab/">A/B test this</a></p>
-            -->
-        </li>
-    </ul>
+    <ul id="list"></ul>
     <p class="code"><a href="https://github.com/linowski/goodui-prototypes">Code on GitHub</a></p>
 </main>
+<script src="_shared/prototypes.js"></script>
+<script>
+(function () {
+    'use strict';
+    function number(folder) { return folder.split('-')[0]; }
+    function link(text, href) {
+        var a = document.createElement('a');
+        a.textContent = text;
+        a.href = href;
+        return a;
+    }
+    window.PROTOTYPES.forEach(function (p) {
+        var li = document.createElement('li'), about = document.createElement('p');
+        about.append(p.about);
+        [].concat(p.basedOn || []).forEach(function (folder, i) {
+            about.append(i ? ', ' : ' Based on ', link(number(folder), folder + '/index.html'));
+        });
+        if (p.basedOn) about.append('.');
+        li.append(link(number(p.folder) + ' ' + p.name, p.folder + '/index.html'), about);
+        if (p.abTest) {
+            var test = document.createElement('p');
+            test.append(link('A/B test this', p.abTest));
+            li.append(test);
+        }
+        document.getElementById('list').append(li);
+    });
+})();
+</script>
 </body>
 </html>

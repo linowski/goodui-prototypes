@@ -11,8 +11,7 @@ To use it in a prototype:
                'A step without a target can be plain text.'
            ],
            author: { name: 'Jane Doe', url: 'https://...' },  // optional, url too
-           basedOn: { name: '001 Opened tabs strip', url: '../001-opened-tabs-strip/index.html' },  // optional
-           abTest: 'https://goodui.org/ab-test-this/...'  // optional
+           basedOn: { name: 'An article', url: 'https://...' }  // optional
        };
    target (optional) is a CSS selector: the step's number turns green while the
    mouse is over a matching element. It can depend on the page's state, so that
@@ -21,13 +20,15 @@ To use it in a prototype:
    Clicking the target checks the step off. If something else completes it, add
    done: another selector to click. One click checks off one step, the first
    unfinished one it fits, so two steps can use the same selector in turn.
-   basedOn is what it builds on: another prototype, or a site or article that
-   inspired it. For more than one, use a list: [{ ... }, { ... }].
-   abTest (optional) is the prototype's page on GoodUI: the note adds an
-   "A/B test this" link to it.
+   basedOn is a site, article or test that inspired it. For more than one, use a
+   list: [{ ... }, { ... }]. Other prototypes don't go here but in prototypes.js.
 2. Before </body> in its index.html:
        <script src="instructions.js"></script>
+       <script src="../_shared/prototypes.js"></script>
        <script src="../_shared/instructions-panel.js"></script>
+3. Add it to prototypes.js. From there come its related prototypes (what it's a
+   variation of, its own variations, and others of the same original) and its
+   "A/B test this" link.
 
 - Plain scripts rather than JSON, so it also works when opened from disk.
 - Lives in a shadow root: its styles and the prototype's don't affect each other.
@@ -81,7 +82,20 @@ To use it in a prototype:
         // The checkmark: two straight lines (the font's own is curvy).
         'li.is-done::after { content: ""; position: absolute; left: 8px; top: 2.5px; width: 4px; height: 9px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }' +
         'li.is-target::before { background: #1f7a45; box-shadow: inset 0 0 0 1px #1f7a45, 0 0 0 5px rgba(31, 122, 69, .35); color: #fff; }' +
-        '.links { padding-top: 10px; border-top: 1px solid #e0cf85; font-size: 12px; }' +
+        '.related, .links { padding-top: 10px; border-top: 1px solid #e0cf85; font-size: 12px; }' +
+        '.related { margin-bottom: 10px; }' +
+        'summary { display: flex; align-items: center; gap: 8px; list-style: none; cursor: pointer; }' +
+        'summary::-webkit-details-marker { display: none; }' +
+        'summary:hover .peek, summary:hover .all { text-decoration: underline; text-underline-offset: 2px; }' +
+        'summary:focus-visible { outline: 2px solid #2d2814; outline-offset: 2px; }' +
+        '.peek { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }' +
+        '.count { flex: none; margin-left: -4px; }' +
+        // The arrow: two straight lines, pointing down, or up when open.
+        'summary::after { content: ""; flex: none; width: 5px; height: 5px; margin: -3px 3px 0 auto; border: solid; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }' +
+        'details[open] summary::after { margin-top: 3px; transform: rotate(225deg); }' +
+        'details[open] .peek, details[open] .count, details:not([open]) .all { display: none; }' +
+        '.proto { margin-top: 8px; }' +
+        '.proto div { color: #665c30; }' +
         '.links div + div { margin-top: 4px; }' +
         'a { color: inherit; text-underline-offset: 2px; }' +
         'a:focus-visible { outline: 2px solid #2d2814; outline-offset: 2px; }' +
@@ -93,6 +107,7 @@ To use it in a prototype:
         '<aside class="panel" aria-labelledby="title">' +
         '<div class="head"><h2 id="title"></h2><button type="button" class="reset" aria-label="Reset checked steps">Reset</button><button type="button" class="hide" aria-label="Hide instructions" aria-keyshortcuts="I" title="Press I to hide or show this note"><kbd>I</kbd>&times;</button></div>' +
         '<ol></ol>' +
+        '<details class="related" hidden><summary><span class="peek"></span><span class="count"></span><span class="all">Related prototypes</span></summary></details>' +
         '<div class="links"><div class="by"></div><div class="based"></div><div class="more"></div></div>' +
         '</aside>' +
         '<button type="button" class="show" aria-label="Show instructions">?</button>';
@@ -112,7 +127,41 @@ To use it in a prototype:
     if (data.basedOn) root.querySelector('.based').append('Based on ');
     [].concat(data.basedOn || []).forEach(function (source, i) { add('.based', i ? ', ' : '', source); });
     root.querySelector('.based').hidden = !data.basedOn;
-    if (data.abTest) add('.more', '', { name: 'A/B test this', url: data.abTest });
+    // Related prototypes, from prototypes.js: one line, "Related: 002 ... +1", that
+    // opens to a list. The original first, then variations of this one, then the
+    // original's other variations.
+    var all = window.PROTOTYPES || [];
+    var self = all.filter(function (p) { return p.folder === FOLDER; })[0] || {};
+    function parents(p) { return [].concat(p.basedOn || []); }
+    function number(folder) { return folder.split('-')[0]; }
+    var related = [];
+    function relate(test, label) {
+        all.forEach(function (p) {
+            if (p === self || !test(p) || related.some(function (r) { return r.p === p; })) return;
+            related.push({ p: p, label: label(p) });
+        });
+    }
+    function shared(p) { return parents(p).filter(function (f) { return parents(self).indexOf(f) >= 0; })[0]; }
+    if (self.folder) {
+        relate(function (p) { return parents(self).indexOf(p.folder) >= 0; }, function () { return 'Original'; });
+        relate(function (p) { return parents(p).indexOf(self.folder) >= 0; }, function () { return 'Variation'; });
+        relate(shared, function (p) { return 'Variation of ' + number(shared(p)); });
+    }
+    if (related.length) {
+        root.querySelector('.related').hidden = false;
+        related.forEach(function (r, i) {
+            var name = number(r.p.folder) + ' ' + r.p.name;
+            if (!i) root.querySelector('.peek').textContent = 'Related: ' + name;
+            var item = document.createElement('div'), about = document.createElement('div');
+            item.className = 'proto proto' + i;
+            root.querySelector('.related').append(item);
+            add('.proto' + i, '', { name: name, url: new URL(r.p.folder + '/index.html', HOME).href });
+            about.textContent = r.label + ': ' + r.p.about;
+            item.append(about);
+        });
+        if (related.length > 1) root.querySelector('.count').textContent = '+' + (related.length - 1);
+    }
+    if (self.abTest) add('.more', '', { name: 'A/B test this', url: self.abTest });
     add('.more', DOT, { name: 'All prototypes', url: HOME });
     add('.more', DOT, { name: 'GitHub', url: REPO + '/tree/main/' + FOLDER });
     var items = data.steps.map(function (step) {
