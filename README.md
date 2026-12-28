@@ -13,10 +13,11 @@ index.html                      home page, listing the prototypes
 001-opened-tabs-strip/          one folder per prototype
     index.html                  the prototype
     instructions.js             things to try, author and credits
+    variables.js                treatment variables: the design's choices, and what it uses
 _shared/
     wireframe.css               basic look: colours, buttons, product grid
     prototypes.js               the list of prototypes, for the home page and the note
-    instructions-panel.js       the yellow note (press I to hide or show it)
+    instructions-panel.js       the yellow note (press I to hide or show it; reloading shows it)
     favicon.svg                 GoodUI icon for the browser tab
 ```
 
@@ -31,6 +32,7 @@ _shared/
    and the note just before `</body>`:
    ```html
    <script src="instructions.js"></script>
+   <script src="variables.js"></script>
    <script src="../_shared/prototypes.js"></script>
    <script src="../_shared/instructions-panel.js"></script>
    ```
@@ -46,6 +48,13 @@ _shared/
    };
    ```
    `target` is a CSS selector. The step's number turns green when the mouse is over a match, and clicking it checks the step off. All options are described at the top of `_shared/instructions-panel.js`.
+   Add a `variables.js` too, with the choices in your design (or leave out its `<script>`):
+   ```js
+   window.PROTOTYPE_VARIABLES = [
+       { "group": "Click", "name": "On a product", "values": ["Same tab", "New tab"], "used": "New tab" }
+   ];
+   ```
+   `group` is optional: variables in a row with the same group get one heading.
 4. Add it to `_shared/prototypes.js`. That puts it on the home page.
 
 ## Make a variation
@@ -63,7 +72,7 @@ Numbers are only IDs, so don't reuse or change them: they're part of the web add
 
 1. Copy the folder of the prototype you're starting from and rename it.
 2. Say what you changed and why in the comment at the top of `index.html`.
-3. In `instructions.js`, update the steps and put yourself as `author`.
+3. In `instructions.js`, update the steps and put yourself as `author`. In `variables.js`, put what you changed first.
 4. If the original saves anything in the browser, change its key prefix. In 001 it's `oint-proto`, which also names the tabs. With the same prefix, the two versions would mix up each other's data.
 5. Add it to `_shared/prototypes.js`, with the folder you started from as `basedOn`:
    ```js

@@ -22,11 +22,18 @@ To use it in a prototype:
    unfinished one it fits, so two steps can use the same selector in turn.
    basedOn is a site, article or test that inspired it. For more than one, use a
    list: [{ ... }, { ... }]. Other prototypes don't go here but in prototypes.js.
+   Optional: a variables.js, for a "Treatment variables" section that opens in
+   place. It lists the choices in the design; the note shows the used values:
+       window.PROTOTYPE_VARIABLES = [
+           { "group": "Click", "name": "On a product", "values": ["Same tab", "New tab"], "used": "New tab" }
+       ];
+   group is optional: variables in a row with the same group get one heading.
 2. Before </body> in its index.html:
        <script src="instructions.js"></script>
+       <script src="variables.js"></script>
        <script src="../_shared/prototypes.js"></script>
        <script src="../_shared/instructions-panel.js"></script>
-3. Add it to prototypes.js. From there come its related prototypes (what it's a
+3. Add it to prototypes.js. From there come its name, its related prototypes (what it's a
    variation of, its own variations, and others of the same original) and its
    "A/B test this" link.
 
@@ -34,7 +41,7 @@ To use it in a prototype:
 - Lives in a shadow root: its styles and the prototype's don't affect each other.
 - Hidden or shown, and the steps checked off, are remembered per prototype, and shared between its open tabs.
 - Hidden means nothing on screen, except on touch devices, which have no I key:
-  a small "?" button stays there.
+  a small "?" button stays there. Reloading the page brings the note back.
 */
 (function () {
     'use strict';
@@ -68,9 +75,13 @@ To use it in a prototype:
         '.panel, .show { position: fixed; right: 20px; bottom: 20px; z-index: 2147483647; background: #fff3b8; color: #2d2814; box-shadow: 0 4px 18px rgba(0, 0, 0, .18); font: 14px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif; }' +
         '.panel { width: 270px; max-width: calc(100vw - 40px); max-height: calc(100vh - 40px); overflow: auto; padding: 14px 16px; border-radius: 8px; }' +
         '.head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }' +
+        '.name { color: #665c30; font-size: 12px; }' +
+        '.try { display: flex; align-items: baseline; justify-content: space-between; margin-top: 6px; }' +
         'h2 { margin: 0; font-size: 14px; font-weight: 700; }' +
         'button { border: 0; color: inherit; font: inherit; cursor: pointer; }' +
-        '.reset { margin-left: auto; padding: 2px 4px; background: none; font-size: 12px; text-decoration: underline; text-underline-offset: 2px; }' +
+        '.reset { padding: 0; background: none; font-size: 12px; text-decoration: underline; text-underline-offset: 2px; }' +
+        // Keeps its space when there's nothing to reset, so nothing moves.
+        '.reset[hidden] { display: block !important; visibility: hidden; }' +
         '.hide { display: flex; align-items: center; gap: 6px; height: 28px; margin: -4px -8px -4px 0; padding: 0 8px; border-radius: 6px; background: none; font-size: 20px; line-height: 1; }' +
         '.hide:hover { background: rgba(0, 0, 0, .08); }' +
         'button:focus-visible { outline: 2px solid #2d2814; outline-offset: 2px; }' +
@@ -82,18 +93,27 @@ To use it in a prototype:
         // The checkmark: two straight lines (the font's own is curvy).
         'li.is-done::after { content: ""; position: absolute; left: 8px; top: 2.5px; width: 4px; height: 9px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }' +
         'li.is-target::before { background: #1f7a45; box-shadow: inset 0 0 0 1px #1f7a45, 0 0 0 5px rgba(31, 122, 69, .35); color: #fff; }' +
-        '.related, .links { padding-top: 10px; border-top: 1px solid #e0cf85; font-size: 12px; }' +
-        '.related { margin-bottom: 10px; }' +
-        'summary { display: flex; align-items: center; gap: 8px; list-style: none; cursor: pointer; }' +
+        '.vars, .related, .links { padding-top: 10px; border-top: 1px solid #e0cf85; font-size: 12px; }' +
+        '.vars { margin-bottom: 10px; }' +
+        '.related { margin-top: 10px; }' +
+        '.title { font-size: 14px; font-weight: 700; }' +
+        '.vars .count, dt { color: #665c30; }' +
+        // One grid for all groups, so their columns line up.
+        '.list { display: grid; grid-template-columns: auto 1fr; gap: 5px 16px; margin-top: 8px; }' +
+        'dl { display: contents; }' +
+        'h3 { grid-column: 1 / -1; margin: 0; color: #665c30; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }' +
+        'dl + h3 { margin-top: 7px; }' +
+        'dd { margin: 0; font-weight: 600; }' +
+        'summary { display: flex; align-items: baseline; gap: 8px; list-style: none; cursor: pointer; }' +
         'summary::-webkit-details-marker { display: none; }' +
-        'summary:hover .peek, summary:hover .all { text-decoration: underline; text-underline-offset: 2px; }' +
+        'summary:hover .title, summary:hover .peek, summary:hover .all { text-decoration: underline; text-underline-offset: 2px; }' +
         'summary:focus-visible { outline: 2px solid #2d2814; outline-offset: 2px; }' +
         '.peek { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }' +
         '.count { flex: none; margin-left: -4px; }' +
         // The arrow: two straight lines, pointing down, or up when open.
-        'summary::after { content: ""; flex: none; width: 5px; height: 5px; margin: -3px 3px 0 auto; border: solid; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }' +
+        'summary::after { content: ""; flex: none; align-self: center; width: 5px; height: 5px; margin: -3px 3px 0 auto; border: solid; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }' +
         'details[open] summary::after { margin-top: 3px; transform: rotate(225deg); }' +
-        'details[open] .peek, details[open] .count, details:not([open]) .all { display: none; }' +
+        'details[open] .peek, .related[open] .count, details:not([open]) .all { display: none; }' +
         '.proto { margin-top: 8px; }' +
         '.proto div { color: #665c30; }' +
         '.links div + div { margin-top: 4px; }' +
@@ -105,10 +125,12 @@ To use it in a prototype:
         '@media print { .panel, .show { display: none; } }' +
         '</style>' +
         '<aside class="panel" aria-labelledby="title">' +
-        '<div class="head"><h2 id="title"></h2><button type="button" class="reset" aria-label="Reset checked steps">Reset</button><button type="button" class="hide" aria-label="Hide instructions" aria-keyshortcuts="I" title="Press I to hide or show this note"><kbd>I</kbd>&times;</button></div>' +
+        '<div class="head"><span class="name"></span><button type="button" class="hide" aria-label="Hide instructions" aria-keyshortcuts="I" title="Press I to hide or show this note"><kbd>I</kbd>&times;</button></div>' +
+        '<div class="try"><h2 id="title"></h2><button type="button" class="reset" aria-label="Reset checked steps">Reset</button></div>' +
         '<ol></ol>' +
-        '<details class="related" hidden><summary><span class="peek"></span><span class="count"></span><span class="all">Related prototypes</span></summary></details>' +
+        '<details class="vars" hidden><summary><span class="title">Treatment variables</span><span class="count"></span></summary><div class="list"></div></details>' +
         '<div class="links"><div class="by"></div><div class="based"></div><div class="more"></div></div>' +
+        '<details class="related" hidden><summary><span class="peek"></span><span class="count"></span><span class="all">Related prototypes</span></summary></details>' +
         '</aside>' +
         '<button type="button" class="show" aria-label="Show instructions">?</button>';
 
@@ -127,6 +149,24 @@ To use it in a prototype:
     if (data.basedOn) root.querySelector('.based').append('Based on ');
     [].concat(data.basedOn || []).forEach(function (source, i) { add('.based', i ? ', ' : '', source); });
     root.querySelector('.based').hidden = !data.basedOn;
+    // Treatment variables, one per line: "Open in   New tab".
+    var variables = window.PROTOTYPE_VARIABLES || [];
+    root.querySelector('.vars').hidden = !variables.length;
+    root.querySelector('.vars .count').textContent = variables.length;
+    var list = root.querySelector('.list');
+    variables.forEach(function (variable, i) {
+        // A new group starts with its name; without groups it's one plain list.
+        if (!i || variable.group !== variables[i - 1].group) {
+            var heading = document.createElement('h3');
+            heading.textContent = variable.group || '';
+            if (variable.group) list.append(heading);
+            list.append(document.createElement('dl'));
+        }
+        var dt = document.createElement('dt'), dd = document.createElement('dd');
+        dt.textContent = variable.name;
+        dd.textContent = variable.used;
+        list.lastChild.append(dt, dd);
+    });
     // Related prototypes, from prototypes.js: one line, "Related: 002 ... +1", that
     // opens to a list. The original first, then variations of this one, then the
     // original's other variations.
@@ -143,6 +183,7 @@ To use it in a prototype:
     }
     function shared(p) { return parents(p).filter(function (f) { return parents(self).indexOf(f) >= 0; })[0]; }
     if (self.folder) {
+        root.querySelector('.name').textContent = number(self.folder) + ' ' + self.name;
         relate(function (p) { return parents(self).indexOf(p.folder) >= 0; }, function () { return 'Original'; });
         relate(function (p) { return parents(p).indexOf(self.folder) >= 0; }, function () { return 'Variation'; });
         relate(shared, function (p) { return 'Variation of ' + number(shared(p)); });
@@ -159,7 +200,7 @@ To use it in a prototype:
             about.textContent = r.label + ': ' + r.p.about;
             item.append(about);
         });
-        if (related.length > 1) root.querySelector('.count').textContent = '+' + (related.length - 1);
+        if (related.length > 1) root.querySelector('.related .count').textContent = '+' + (related.length - 1);
     }
     if (self.abTest) add('.more', '', { name: 'A/B test this', url: self.abTest });
     add('.more', DOT, { name: 'All prototypes', url: HOME });
@@ -263,6 +304,10 @@ To use it in a prototype:
     });
 
     load();
+    // Reloading brings a hidden note back, for anyone who doesn't know the I key.
+    // Not when the browser itself reloads a tab it had put to sleep.
+    var visit = performance.getEntriesByType('navigation')[0];
+    if (hidden && visit && visit.type === 'reload' && !document.wasDiscarded) toggle();
     draw();
     document.body.appendChild(host);
 })();

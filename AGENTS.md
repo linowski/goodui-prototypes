@@ -24,6 +24,7 @@ Read `README.md` first: it covers the folder structure and how to add a prototyp
 - All prototypes share one web address, so they share `localStorage` and tab names. Give each its own key prefix.
 - `target` in a step should match only what the step asks for, so that one number turns green at a time.
 - The I key hides the note. Don't use it for anything else.
+- `used` in `variables.js` must match what the prototype really does. Reuse the names and values of other prototypes where they fit. Leave out what the design doesn't have, and don't list the same choice twice.
 - Don't invent authors, sources or test results. Leave `author` and `basedOn` out if you don't know them, and check that links work.
 
 ## Before you finish
